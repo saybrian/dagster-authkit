@@ -14,4 +14,4 @@ authkit:
     requireGroup: true
     usernameAttribute: sAMAccountName
     tlsValidNames: "dc1.example.com,dc2.example.com"
-    tlsMaxVersion: "1.2"
+    noTLSv13: true

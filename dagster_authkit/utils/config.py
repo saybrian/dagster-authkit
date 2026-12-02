@@ -62,7 +62,7 @@ class AuthConfig:
                                                    is in none of the mapped groups.
             ``DAGSTER_AUTH_LDAP_TLS_VALID_NAMES``  Optional. Extra hostnames accepted in the server
                                                    certificate (comma separated).
-            ``DAGSTER_AUTH_LDAP_TLS_MAX_VERSION``  Optional. ``1.2`` disables TLS 1.3.
+            ``DAGSTER_AUTH_LDAP_NO_TLS_V1_3``      Default: ``false``. Disable TLS 1.3.
             ``DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE`` Optional. Attribute used as the canonical
                                                    username (e.g. ``sAMAccountName``).
 
@@ -160,7 +160,9 @@ class AuthConfig:
         )
         self.DAGSTER_AUTH_LDAP_CA_CERT = os.getenv("DAGSTER_AUTH_LDAP_CA_CERT")
         self.DAGSTER_AUTH_LDAP_TLS_VALID_NAMES = os.getenv("DAGSTER_AUTH_LDAP_TLS_VALID_NAMES")
-        self.DAGSTER_AUTH_LDAP_TLS_MAX_VERSION = os.getenv("DAGSTER_AUTH_LDAP_TLS_MAX_VERSION")
+        self.DAGSTER_AUTH_LDAP_NO_TLS_V1_3 = (
+            str(os.getenv("DAGSTER_AUTH_LDAP_NO_TLS_V1_3", "false")).lower() == "true"
+        )
         self.DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE = os.getenv("DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE")
         self.DAGSTER_AUTH_LDAP_GROUP_PATTERN = os.getenv("DAGSTER_AUTH_LDAP_GROUP_PATTERN")
         self.DAGSTER_AUTH_LDAP_GROUP_ADMIN = os.getenv("DAGSTER_AUTH_LDAP_GROUP_ADMIN")

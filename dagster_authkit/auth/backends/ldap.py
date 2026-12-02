@@ -60,11 +60,9 @@ class LDAPAuthBackend(AuthBackend):
         # TLS settings - string cast to prevent bool-proxy issues
         self.use_tls = str(config.get("DAGSTER_AUTH_LDAP_USE_TLS", "false")).lower() == "true"
         self.ca_cert = config.get("DAGSTER_AUTH_LDAP_CA_CERT")
-        # Cap the TLS version ("1.2"). Some LDAP front ends / DC security agents drop the large
-        # TLS 1.3 ClientHello; "1.2" avoids that. Unset = library default.
-        self.tls_max_version = str(config.get("DAGSTER_AUTH_LDAP_TLS_MAX_VERSION") or "").strip()
-        if self.tls_max_version not in ("", "1.2"):
-            raise ValueError("DAGSTER_AUTH_LDAP_TLS_MAX_VERSION must be unset or '1.2'")
+        # Disable TLS 1.3. Some LDAP front ends / DC security agents drop the large TLS 1.3
+        # ClientHello sent by recent OpenSSL versions; TLS 1.2 avoids that.
+        self.no_tls_v1_3 = str(config.get("DAGSTER_AUTH_LDAP_NO_TLS_V1_3", "false")).lower() == "true"
         # Extra hostnames accepted in the server certificate (comma separated). Needed when
         # connecting through a TCP proxy / k8s service whose name isn't in the DC certificate.
         self.tls_valid_names = [
@@ -124,7 +122,7 @@ class LDAPAuthBackend(AuthBackend):
             from ldap3 import Server, Tls
 
             tls_config = None
-            ssl_options = [ssl.OP_NO_TLSv1_3] if self.tls_max_version == "1.2" else []
+            ssl_options = [ssl.OP_NO_TLSv1_3] if self.no_tls_v1_3 else []
             if self.use_tls:
                 if self.ca_cert:
                     tls_config = Tls(

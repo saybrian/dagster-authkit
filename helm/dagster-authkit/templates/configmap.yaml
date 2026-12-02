@@ -100,6 +100,6 @@ data:
   {{- if .Values.authkit.ldap.tlsValidNames }}
   DAGSTER_AUTH_LDAP_TLS_VALID_NAMES: {{ .Values.authkit.ldap.tlsValidNames | quote }}
   {{- end }}
-  {{- if .Values.authkit.ldap.tlsMaxVersion }}
-  DAGSTER_AUTH_LDAP_TLS_MAX_VERSION: {{ .Values.authkit.ldap.tlsMaxVersion | quote }}
+  {{- if .Values.authkit.ldap.noTLSv13 }}
+  DAGSTER_AUTH_LDAP_NO_TLS_V1_3: "true"
   {{- end }}

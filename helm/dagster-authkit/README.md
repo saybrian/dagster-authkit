@@ -77,7 +77,7 @@ authkit:
     nestedGroups: true    # Active Directory only
     requireGroup: true    # users in no mapped group cannot log in
     tlsValidNames: ""     # extra certificate hostnames, e.g. when going through a proxy
-    tlsMaxVersion: ""     # "1.2" to disable TLS 1.3
+    noTLSv13: false       # disable TLS 1.3 (use TLS 1.2)
 ```
 
 ### Secrets

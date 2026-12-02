@@ -124,23 +124,19 @@ class TestInit:
         kwargs = fake_ldap3["tls_cls"].call_args.kwargs
         assert kwargs["valid_names"] == ["dc04.example.com", "dc05.example.com"]
 
-    def test_tls_max_version_1_2_disables_tls13(self, fake_ldap3):
+    def test_no_tls_v1_3_disables_tls13(self, fake_ldap3):
         import ssl
 
         make_backend(
             DAGSTER_AUTH_LDAP_USE_TLS="true",
             DAGSTER_AUTH_LDAP_CA_CERT="/etc/ldap/ca.pem",
-            DAGSTER_AUTH_LDAP_TLS_MAX_VERSION="1.2",
+            DAGSTER_AUTH_LDAP_NO_TLS_V1_3="true",
         )
         assert fake_ldap3["tls_cls"].call_args.kwargs["ssl_options"] == [ssl.OP_NO_TLSv1_3]
 
-    def test_tls_max_version_default_no_options(self, fake_ldap3):
+    def test_tls_v1_3_allowed_by_default(self, fake_ldap3):
         make_backend(DAGSTER_AUTH_LDAP_USE_TLS="true", DAGSTER_AUTH_LDAP_CA_CERT="/x.pem")
         assert fake_ldap3["tls_cls"].call_args.kwargs["ssl_options"] == []
-
-    def test_tls_max_version_invalid(self):
-        with pytest.raises(ValueError, match="TLS_MAX_VERSION"):
-            make_backend(DAGSTER_AUTH_LDAP_TLS_MAX_VERSION="1.0")
 
     def test_tls_without_ca_cert(self, caplog):
         import logging
