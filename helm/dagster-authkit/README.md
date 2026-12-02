@@ -53,6 +53,33 @@ installs need:
 | `persistence.enabled` | `true` | PVC for `/data`. An `emptyDir` when disabled. |
 | `ingress.enabled` | `false` | Expose the webserver through an Ingress. |
 
+### LDAP / Active Directory
+
+Map groups to roles with explicit DNs and tune the connection (see the main README for details):
+
+```yaml
+authkit:
+  backend: ldap
+  runTags:            # tag runs with the launching user (default: enabled)
+    enabled: true
+    userKey: dagster/user
+  ldap:
+    server: ldaps://dc.example.com:636
+    useTLS: true
+    caCert: /etc/ssl/certs/ca-certificates.crt   # must exist in the image
+    baseDN: dc=example,dc=com
+    bindDN: svc-dagster
+    userFilter: "(&(objectClass=person)(sAMAccountName={username}))"
+    usernameAttribute: sAMAccountName
+    groups:
+      admin: "CN=dagster-admins,OU=Groups,DC=example,DC=com"
+      viewer: "CN=dagster-users,OU=Groups,DC=example,DC=com"
+    nestedGroups: true    # Active Directory only
+    requireGroup: true    # users in no mapped group cannot log in
+    tlsValidNames: ""     # extra certificate hostnames, e.g. when going through a proxy
+    tlsMaxVersion: ""     # "1.2" to disable TLS 1.3
+```
+
 ### Secrets
 
 The chart-managed Secret holds `secretKey`, `adminPassword`, `databaseUrl`,

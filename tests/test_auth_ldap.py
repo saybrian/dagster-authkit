@@ -655,11 +655,11 @@ class TestWriteOperations:
 # Explicit group DNs, nested groups, require-group, canonical username
 # ---------------------------------------------------------------------------
 
-AD_ADMINS = "CN=FG_Dagster_Admins,OU=Function Groups,OU=Prod Retail,OU=Retail,DC=gray,DC=net"
-AD_EDITORS = "CN=FG_Dagster_Editors,OU=Function Groups,OU=Prod Retail,OU=Retail,DC=gray,DC=net"
-AD_LAUNCHERS = "CN=FG_Dagster_Launchers,OU=Function Groups,OU=Prod Retail,OU=Retail,DC=gray,DC=net"
-AD_VIEWERS = "CN=FG_Dagster_Users,OU=Function Groups,OU=Prod Retail,OU=Retail,DC=gray,DC=net"
-USER_DN = "CN=Jane Doe,OU=Users,DC=gray,DC=net"
+AD_ADMINS = "CN=dagster-admins,OU=Groups,DC=example,DC=com"
+AD_EDITORS = "CN=dagster-Editors,OU=Groups,DC=example,DC=com"
+AD_LAUNCHERS = "CN=dagster-Launchers,OU=Groups,DC=example,DC=com"
+AD_VIEWERS = "CN=dagster-Users,OU=Groups,DC=example,DC=com"
+USER_DN = "CN=Jane Doe,OU=Users,DC=example,DC=com"
 
 AD_CONFIG = {
     "DAGSTER_AUTH_LDAP_GROUP_ADMIN": AD_ADMINS,
@@ -676,8 +676,8 @@ class TestExplicitGroups:
         assert backend.explicit_groups[Role.VIEWER] == [AD_VIEWERS]
 
     def test_multiple_dns_separated_by_semicolon(self):
-        backend = make_backend(DAGSTER_AUTH_LDAP_GROUP_ADMIN=f"{AD_ADMINS}; CN=Other,DC=gray,DC=net")
-        assert backend.explicit_groups[Role.ADMIN] == [AD_ADMINS, "CN=Other,DC=gray,DC=net"]
+        backend = make_backend(DAGSTER_AUTH_LDAP_GROUP_ADMIN=f"{AD_ADMINS}; CN=Other,DC=example,DC=com")
+        assert backend.explicit_groups[Role.ADMIN] == [AD_ADMINS, "CN=Other,DC=example,DC=com"]
 
     def test_member_of_match(self):
         backend = make_backend(AD_CONFIG)
@@ -691,6 +691,11 @@ class TestExplicitGroups:
     def test_match_is_case_insensitive(self):
         backend = make_backend(AD_CONFIG)
         assert backend._determine_role(USER_DN, {"memberOf": [AD_ADMINS.upper()]}) == Role.ADMIN
+
+    def test_match_ignores_whitespace_around_dn_separators(self):
+        backend = make_backend(AD_CONFIG)
+        spaced = AD_ADMINS.replace(",", " , ").replace("=", " = ")
+        assert backend._determine_role(USER_DN, {"memberOf": [spaced]}) == Role.ADMIN
 
     def test_explicit_wins_over_pattern_for_that_role(self):
         backend = make_backend(
@@ -712,7 +717,7 @@ class TestRequireGroup:
 
     def test_no_match_returns_none(self):
         backend = make_backend(AD_CONFIG, DAGSTER_AUTH_LDAP_REQUIRE_GROUP="true")
-        assert backend._determine_role(USER_DN, {"memberOf": ["CN=Other,DC=gray,DC=net"]}) is None
+        assert backend._determine_role(USER_DN, {"memberOf": ["CN=Other,DC=example,DC=com"]}) is None
 
     def test_match_still_works(self):
         backend = make_backend(AD_CONFIG, DAGSTER_AUTH_LDAP_REQUIRE_GROUP="true")
@@ -800,7 +805,7 @@ class TestNestedGroups:
         conn = fake_ldap3["connection"]
         conn.search.return_value = (True, {}, [], [])
         sys.modules["ldap3.utils.conv"].escape_filter_chars = lambda s: s.replace("(", "\\28")
-        backend._determine_role("CN=Jane (Admin),DC=gray,DC=net", {})
+        backend._determine_role("CN=Jane (Admin),DC=example,DC=com", {})
         assert "\\28" in conn.search.call_args_list[0].kwargs["search_filter"]
 
     def test_missing_group_is_skipped(self, fake_ldap3):

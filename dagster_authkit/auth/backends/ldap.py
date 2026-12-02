@@ -10,6 +10,7 @@ Uses ldap3 (pure Python, thread-safe, cross-platform).
 """
 
 import logging
+import re
 from typing import Any, Dict, List, Optional
 
 from dagster_authkit.auth.backends.base import AuthBackend, AuthUser, Role
@@ -362,6 +363,11 @@ class LDAPAuthBackend(AuthBackend):
 
     _ROLE_PRIORITY = (Role.ADMIN, Role.EDITOR, Role.LAUNCHER, Role.VIEWER)
 
+    @staticmethod
+    def _norm_dn(dn: str) -> str:
+        """Comparable form of a DN: case-insensitive, no space around ``,`` and ``=``."""
+        return re.sub(r"\s*([,=])\s*", r"\1", str(dn).strip().lower())
+
     def _groups_for(self, role: Role) -> List[str]:
         """Group DNs that grant ``role``: explicit config first, else the pattern."""
         explicit = self.explicit_groups.get(role)
@@ -403,17 +409,17 @@ class LDAPAuthBackend(AuthBackend):
                 return role
         elif has_group_config:
             # 1. Groups from the user's own attributes (standard memberOf)
-            member_of = [m.lower() for m in attrs.get("memberOf", [])]
+            member_of = [self._norm_dn(m) for m in attrs.get("memberOf", [])]
 
             # 2. If memberOf is empty, reverse group search (OpenLDAP doesn't populate it)
             if not member_of and conn:
                 logger.debug(f"LDAP: memberOf empty for {user_dn}. Performing manual group search.")
-                member_of = self._get_user_groups_manually(user_dn)
+                member_of = [self._norm_dn(m) for m in self._get_user_groups_manually(user_dn)]
 
-            # 3. Check group mappings (case-insensitive), highest role first
+            # 3. Check group mappings (case/whitespace-insensitive), highest role first
             if member_of:
                 for role in self._ROLE_PRIORITY:
-                    if any(g.lower() in member_of for g in self._groups_for(role)):
+                    if any(self._norm_dn(g) in member_of for g in self._groups_for(role)):
                         logger.info(f"LDAP: Role {role.name} assigned to {user_dn}")
                         return role
 

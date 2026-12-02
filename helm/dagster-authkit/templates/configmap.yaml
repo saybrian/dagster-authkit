@@ -16,6 +16,8 @@ data:
   DAGSTER_AUTH_RATE_LIMIT_WINDOW: {{ .Values.authkit.rateLimit.windowSeconds | quote }}
   DAGSTER_AUTH_UNKNOWN_MUTATION_ROLE: {{ .Values.authkit.rbac.unknownMutationRole | quote }}
   DAGSTER_AUTH_REST_WRITE_ROLE: {{ .Values.authkit.rbac.restWriteRole | quote }}
+  DAGSTER_AUTH_RUN_TAGS_ENABLED: {{ .Values.authkit.runTags.enabled | quote }}
+  DAGSTER_AUTH_RUN_TAG_USER_KEY: {{ .Values.authkit.runTags.userKey | quote }}
   DAGSTER_AUTH_PROXY_USER_HEADER: {{ .Values.authkit.proxy.userHeader | quote }}
   DAGSTER_AUTH_PROXY_GROUPS_HEADER: {{ .Values.authkit.proxy.groupsHeader | quote }}
   DAGSTER_AUTH_PROXY_EMAIL_HEADER: {{ .Values.authkit.proxy.emailHeader | quote }}
@@ -71,4 +73,33 @@ data:
   {{- end }}
   {{- if .Values.authkit.ldap.groupPattern }}
   DAGSTER_AUTH_LDAP_GROUP_PATTERN: {{ .Values.authkit.ldap.groupPattern | quote }}
+  {{- end }}
+  {{- with .Values.authkit.ldap.groups }}
+  {{- if .admin }}
+  DAGSTER_AUTH_LDAP_GROUP_ADMIN: {{ .admin | quote }}
+  {{- end }}
+  {{- if .editor }}
+  DAGSTER_AUTH_LDAP_GROUP_EDITOR: {{ .editor | quote }}
+  {{- end }}
+  {{- if .launcher }}
+  DAGSTER_AUTH_LDAP_GROUP_LAUNCHER: {{ .launcher | quote }}
+  {{- end }}
+  {{- if .viewer }}
+  DAGSTER_AUTH_LDAP_GROUP_VIEWER: {{ .viewer | quote }}
+  {{- end }}
+  {{- end }}
+  {{- if .Values.authkit.ldap.nestedGroups }}
+  DAGSTER_AUTH_LDAP_NESTED_GROUPS: "true"
+  {{- end }}
+  {{- if .Values.authkit.ldap.requireGroup }}
+  DAGSTER_AUTH_LDAP_REQUIRE_GROUP: "true"
+  {{- end }}
+  {{- if .Values.authkit.ldap.usernameAttribute }}
+  DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE: {{ .Values.authkit.ldap.usernameAttribute | quote }}
+  {{- end }}
+  {{- if .Values.authkit.ldap.tlsValidNames }}
+  DAGSTER_AUTH_LDAP_TLS_VALID_NAMES: {{ .Values.authkit.ldap.tlsValidNames | quote }}
+  {{- end }}
+  {{- if .Values.authkit.ldap.tlsMaxVersion }}
+  DAGSTER_AUTH_LDAP_TLS_MAX_VERSION: {{ .Values.authkit.ldap.tlsMaxVersion | quote }}
   {{- end }}

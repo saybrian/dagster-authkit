@@ -186,33 +186,77 @@ We provide **4 levels** of access. Permissions are enforced via GraphQL query an
 
 ---
 
-## 🏢 Active Directory roles
+## 🏢 LDAP / Active Directory roles
 
-With `DAGSTER_AUTH_BACKEND=ldap`, map AD groups to roles with one DN per role (several DNs can be separated by `;`):
+With `DAGSTER_AUTH_BACKEND=ldap`, users authenticate with a bind as themselves and get a role from their group membership. There are two ways to map groups to roles.
+
+**Pattern** (existing): `DAGSTER_AUTH_LDAP_GROUP_PATTERN='cn=dagster-{role},ou=groups,dc=example,dc=com'` expects one group per role named `admins`, `editors`, `launchers`, `viewers`.
+
+**Explicit group DNs** (for directories where the group names and OUs don't follow a pattern, e.g. Active Directory):
 
 ```bash
 DAGSTER_AUTH_LDAP_USER_FILTER='(&(objectClass=person)(sAMAccountName={username}))'
-DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE=sAMAccountName   # canonical username in sessions/audit/run tags
-DAGSTER_AUTH_LDAP_GROUP_ADMIN='CN=FG_Dagster_Admins,OU=Function Groups,DC=corp,DC=example'
-DAGSTER_AUTH_LDAP_GROUP_EDITOR='CN=FG_Dagster_Editors,OU=Function Groups,DC=corp,DC=example'
-DAGSTER_AUTH_LDAP_GROUP_LAUNCHER='CN=FG_Dagster_Launchers,OU=Function Groups,DC=corp,DC=example'
-DAGSTER_AUTH_LDAP_GROUP_VIEWER='CN=FG_Dagster_Users,OU=Function Groups,DC=corp,DC=example'
-DAGSTER_AUTH_LDAP_NESTED_GROUPS=true   # also match members of nested groups (Active Directory only)
-DAGSTER_AUTH_LDAP_REQUIRE_GROUP=true   # users in none of the groups cannot log in (default: VIEWER)
+DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE=sAMAccountName   # canonical username in sessions, audit log, run tags
+DAGSTER_AUTH_LDAP_GROUP_ADMIN='CN=dagster-admins,OU=Groups,DC=corp,DC=example'
+DAGSTER_AUTH_LDAP_GROUP_VIEWER='CN=dagster-users,OU=Groups,DC=corp,DC=example'
+# DAGSTER_AUTH_LDAP_GROUP_EDITOR / DAGSTER_AUTH_LDAP_GROUP_LAUNCHER work the same way
+DAGSTER_AUTH_LDAP_NESTED_GROUPS=true   # members of nested groups count too (Active Directory)
+DAGSTER_AUTH_LDAP_REQUIRE_GROUP=true   # users in none of the groups are refused instead of becoming VIEWER
 ```
 
-The highest matching role wins. `DAGSTER_AUTH_LDAP_GROUP_PATTERN` still works and is used for any role without an explicit group. `NESTED_GROUPS` uses the `LDAP_MATCHING_RULE_IN_CHAIN` (`1.2.840.113556.1.4.1941`) filter, so it needs a directory that supports it (Active Directory); the bind account must be able to read the mapped groups.
+You only need to set the roles you use. The example above gives `dagster-admins` full access and `dagster-users` read-only access.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DAGSTER_AUTH_LDAP_GROUP_ADMIN` / `_EDITOR` / `_LAUNCHER` / `_VIEWER` | – | Group DN(s) that grant the role. Several DNs are separated by `;` (DNs contain commas). Wins over `GROUP_PATTERN` for that role. |
+| `DAGSTER_AUTH_LDAP_NESTED_GROUPS` | `false` | Also match members of nested groups, using the `LDAP_MATCHING_RULE_IN_CHAIN` filter (`1.2.840.113556.1.4.1941`). **Active Directory only.** One search per mapped group per login. The bind account must be able to read the mapped groups. |
+| `DAGSTER_AUTH_LDAP_REQUIRE_GROUP` | `false` | When `true` a user in none of the mapped groups cannot log in (default: they get `VIEWER`). Needs at least one group or pattern. A role from `ROLE_ATTRIBUTE` also counts as a match. |
+| `DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE` | – | Attribute to use as the username instead of what was typed on the login form, e.g. `sAMAccountName`. Keeps sessions, audit logs and run tags consistent however the user typed their name. |
+
+Group DNs are compared case-insensitively and ignoring whitespace around `,` and `=`. The highest matching role wins (`ADMIN` > `EDITOR` > `LAUNCHER` > `VIEWER`). A mapped group that does not exist in the directory is logged and skipped, so a typo in a DN denies access rather than granting it.
+
+### TLS options
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DAGSTER_AUTH_LDAP_USE_TLS` | `false` | Use LDAPS. |
+| `DAGSTER_AUTH_LDAP_CA_CERT` | – | CA bundle used to verify the server certificate. Without it the certificate is **not** verified (a warning is logged). |
+| `DAGSTER_AUTH_LDAP_TLS_VALID_NAMES` | – | Comma-separated hostnames to accept in the server certificate *in addition to* the host in `LDAP_SERVER`. Use this when connecting through a TCP proxy or a Kubernetes service name that the directory's certificate does not contain. Only applies when `CA_CERT` is set. |
+| `DAGSTER_AUTH_LDAP_TLS_MAX_VERSION` | – | Set to `1.2` to disable TLS 1.3. Some LDAP front ends and domain-controller security agents drop the large TLS 1.3 ClientHello that recent OpenSSL versions send, which shows up as `SSL: UNEXPECTED_EOF_WHILE_READING`. |
 
 ## 🏷️ Run attribution
 
-Runs and backfills launched through the UI/GraphQL API are tagged with the logged-in user, e.g. `dagster/user=jdoe`. This covers `launchRun`, `launchPipelineExecution`, `launchMultipleRuns`, re-execution and `launchPartitionBackfill`. A client-supplied tag with the same key is replaced, so users cannot impersonate each other. If a launch request cannot be tagged safely it is rejected.
+Runs and backfills launched through the UI or the GraphQL API are tagged with the logged-in user, e.g. `dagster/user=jdoe`, so you can see who launched a run in its tags and filter runs by tag.
 
 | Variable | Default | |
 |----------|---------|--|
-| `DAGSTER_AUTH_RUN_TAGS_ENABLED` | `true` | Turn attribution off |
+| `DAGSTER_AUTH_RUN_TAGS_ENABLED` | `true` | Set to `false` to turn attribution off |
 | `DAGSTER_AUTH_RUN_TAG_USER_KEY` | `dagster/user` | Tag key |
 
-Runs started by schedules and sensors are not attributed to a user. Re-executing a backfill (`reexecutePartitionBackfill`) keeps the tags of the original backfill.
+This works with every backend, not only LDAP.
+
+**How it works.** The middleware already parses every `POST /graphql` body for RBAC. For the mutations that create runs, it adds the tag to the request before Dagster sees it. It uses only the public GraphQL schema, so nothing inside Dagster is patched. These mutations are covered:
+
+| Mutation | Where the tag goes |
+|----------|-------------------|
+| `launchRun`, `launchPipelineExecution` | `executionParams.executionMetadata.tags` |
+| `launchMultipleRuns` | each entry of `executionParamsList` |
+| `launchRunReexecution`, `launchPipelineReexecution` | `executionParams…tags` or `reexecutionParams.extraTags` |
+| `launchPartitionBackfill` | `backfillParams.tags` |
+
+Arguments given inline in the query, through `variables`, or mixed, are all handled, as are fragments, aliases and variable defaults.
+
+**Security properties**
+- A tag with the same key sent by the client is removed first, so users cannot attribute a run to somebody else.
+- If a launch request cannot be tagged safely (unexpected shape), it is rejected with `400` instead of letting an unattributed run through.
+- RBAC is checked before tagging, so a user without launch permission is refused as before.
+- Dagster does not accept mutations over its WebSocket endpoint, so the HTTP path is the only one to cover.
+
+**Limitations**
+- Runs started by schedules and sensors have no user, so they are not tagged.
+- Re-executing a backfill (`reexecutePartitionBackfill`) keeps the tags of the original backfill.
+- On re-execution the new user replaces the parent run's `dagster/user` tag because Dagster applies `extraTags` last. This was verified on Dagster 1.13; it relies on that ordering.
+- The tag key uses the `dagster/` prefix, which Dagster uses for its own tags. Choose another key with `DAGSTER_AUTH_RUN_TAG_USER_KEY` if you want to stay out of that namespace.
 
 ---
 

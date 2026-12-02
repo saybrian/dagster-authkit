@@ -60,6 +60,9 @@ class AuthConfig:
                                                    membership (Active Directory).
             ``DAGSTER_AUTH_LDAP_REQUIRE_GROUP``    Default: ``false``. Refuse login when the user
                                                    is in none of the mapped groups.
+            ``DAGSTER_AUTH_LDAP_TLS_VALID_NAMES``  Optional. Extra hostnames accepted in the server
+                                                   certificate (comma separated).
+            ``DAGSTER_AUTH_LDAP_TLS_MAX_VERSION``  Optional. ``1.2`` disables TLS 1.3.
             ``DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE`` Optional. Attribute used as the canonical
                                                    username (e.g. ``sAMAccountName``).
 
@@ -160,12 +163,10 @@ class AuthConfig:
         self.DAGSTER_AUTH_LDAP_TLS_MAX_VERSION = os.getenv("DAGSTER_AUTH_LDAP_TLS_MAX_VERSION")
         self.DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE = os.getenv("DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE")
         self.DAGSTER_AUTH_LDAP_GROUP_PATTERN = os.getenv("DAGSTER_AUTH_LDAP_GROUP_PATTERN")
-        for _role in ("ADMIN", "EDITOR", "LAUNCHER", "VIEWER"):
-            setattr(
-                self,
-                f"DAGSTER_AUTH_LDAP_GROUP_{_role}",
-                os.getenv(f"DAGSTER_AUTH_LDAP_GROUP_{_role}"),
-            )
+        self.DAGSTER_AUTH_LDAP_GROUP_ADMIN = os.getenv("DAGSTER_AUTH_LDAP_GROUP_ADMIN")
+        self.DAGSTER_AUTH_LDAP_GROUP_EDITOR = os.getenv("DAGSTER_AUTH_LDAP_GROUP_EDITOR")
+        self.DAGSTER_AUTH_LDAP_GROUP_LAUNCHER = os.getenv("DAGSTER_AUTH_LDAP_GROUP_LAUNCHER")
+        self.DAGSTER_AUTH_LDAP_GROUP_VIEWER = os.getenv("DAGSTER_AUTH_LDAP_GROUP_VIEWER")
         self.DAGSTER_AUTH_LDAP_NESTED_GROUPS = (
             os.getenv("DAGSTER_AUTH_LDAP_NESTED_GROUPS", "false").lower() == "true"
         )
