@@ -59,6 +59,13 @@ class LDAPAuthBackend(AuthBackend):
         # TLS settings - string cast to prevent bool-proxy issues
         self.use_tls = str(config.get("DAGSTER_AUTH_LDAP_USE_TLS", "false")).lower() == "true"
         self.ca_cert = config.get("DAGSTER_AUTH_LDAP_CA_CERT")
+        # Extra hostnames accepted in the server certificate (comma separated). Needed when
+        # connecting through a TCP proxy / k8s service whose name isn't in the DC certificate.
+        self.tls_valid_names = [
+            n.strip()
+            for n in str(config.get("DAGSTER_AUTH_LDAP_TLS_VALID_NAMES") or "").split(",")
+            if n.strip()
+        ]
 
         # Role mapping strategy
         self.role_attribute = config.get("DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE")
@@ -116,6 +123,7 @@ class LDAPAuthBackend(AuthBackend):
                     tls_config = Tls(
                         validate=ssl.CERT_REQUIRED,
                         ca_certs_file=self.ca_cert,
+                        valid_names=self.tls_valid_names or None,
                     )
                 else:
                     tls_config = Tls(validate=ssl.CERT_NONE)

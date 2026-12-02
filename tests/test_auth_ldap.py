@@ -114,6 +114,16 @@ class TestInit:
         assert backend.use_tls is True
         assert backend.ca_cert == "/etc/ldap/ca.pem"
 
+    def test_tls_valid_names_passed_to_tls(self, fake_ldap3):
+        backend = make_backend(
+            DAGSTER_AUTH_LDAP_USE_TLS="true",
+            DAGSTER_AUTH_LDAP_CA_CERT="/etc/ldap/ca.pem",
+            DAGSTER_AUTH_LDAP_TLS_VALID_NAMES=" dc04.example.com, dc05.example.com ,",
+        )
+        assert backend.tls_valid_names == ["dc04.example.com", "dc05.example.com"]
+        kwargs = fake_ldap3["tls_cls"].call_args.kwargs
+        assert kwargs["valid_names"] == ["dc04.example.com", "dc05.example.com"]
+
     def test_tls_without_ca_cert(self, caplog):
         import logging
         caplog.set_level(logging.WARNING)
