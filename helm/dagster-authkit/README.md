@@ -60,9 +60,6 @@ Map groups to roles with explicit DNs and tune the connection (see the main READ
 ```yaml
 authkit:
   backend: ldap
-  runTags:            # tag runs with the launching user (default: enabled)
-    enabled: true
-    userKey: dagster/user
   ldap:
     server: ldaps://dc.example.com:636
     useTLS: true
@@ -79,6 +76,22 @@ authkit:
     tlsValidNames: ""     # extra certificate hostnames, e.g. when going through a proxy
     noTLSv13: false       # disable TLS 1.3 (use TLS 1.2)
 ```
+
+### Run attribution
+
+Opt-in. When enabled, runs and backfills launched through the UI are tagged with the
+logged-in user (`authkit/user=<username>`), for the mutations AuthKit covers — see the
+main README's Run attribution section for what that does and doesn't guarantee. Disabled
+by default:
+
+```yaml
+authkit:
+  runTags:
+    enabled: false
+    userKey: authkit/user
+```
+
+This works with every backend, not only LDAP.
 
 ### Secrets
 
