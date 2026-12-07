@@ -53,28 +53,15 @@ installs need:
 | `persistence.enabled` | `true` | PVC for `/data`. An `emptyDir` when disabled. |
 | `ingress.enabled` | `false` | Expose the webserver through an Ingress. |
 
-### LDAP / Active Directory
-
-Map groups to roles with explicit DNs and tune the connection (see the main README for details):
+### LDAP TLS options
 
 ```yaml
 authkit:
-  backend: ldap
   ldap:
-    server: ldaps://dc.example.com:636
     useTLS: true
     caCert: /etc/ssl/certs/ca-certificates.crt   # must exist in the image
-    baseDN: dc=example,dc=com
-    bindDN: svc-dagster
-    userFilter: "(&(objectClass=person)(sAMAccountName={username}))"
-    usernameAttribute: sAMAccountName
-    groups:
-      admin: "CN=dagster-admins,OU=Groups,DC=example,DC=com"
-      viewer: "CN=dagster-users,OU=Groups,DC=example,DC=com"
-    nestedGroups: true    # Active Directory only
-    requireGroup: true    # users in no mapped group cannot log in
-    tlsValidNames: ""     # extra certificate hostnames, e.g. when going through a proxy
-    noTLSv13: false       # disable TLS 1.3 (use TLS 1.2)
+    tlsValidNames: ""   # extra expected certificate hostnames, e.g. when going through a proxy ("*" is rejected)
+    noTLSv13: false     # opt-in workaround to disable TLS 1.3 after a confirmed handshake failure
 ```
 
 ### Run attribution
@@ -90,8 +77,6 @@ authkit:
     enabled: false
     userKey: authkit/user
 ```
-
-This works with every backend, not only LDAP.
 
 ### Secrets
 

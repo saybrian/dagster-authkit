@@ -186,43 +186,16 @@ We provide **4 levels** of access. Permissions are enforced via GraphQL query an
 
 ---
 
-## 🏢 LDAP / Active Directory roles
-
-With `DAGSTER_AUTH_BACKEND=ldap`, users authenticate with a bind as themselves and get a role from their group membership. There are two ways to map groups to roles.
-
-**Pattern** (existing): `DAGSTER_AUTH_LDAP_GROUP_PATTERN='cn=dagster-{role},ou=groups,dc=example,dc=com'` expects one group per role named `admins`, `editors`, `launchers`, `viewers`.
-
-**Explicit group DNs** (for directories where the group names and OUs don't follow a pattern, e.g. Active Directory):
-
-```bash
-DAGSTER_AUTH_LDAP_USER_FILTER='(&(objectClass=person)(sAMAccountName={username}))'
-DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE=sAMAccountName   # canonical username in sessions, audit log, run tags
-DAGSTER_AUTH_LDAP_GROUP_ADMIN='CN=dagster-admins,OU=Groups,DC=corp,DC=example'
-DAGSTER_AUTH_LDAP_GROUP_VIEWER='CN=dagster-users,OU=Groups,DC=corp,DC=example'
-# DAGSTER_AUTH_LDAP_GROUP_EDITOR / DAGSTER_AUTH_LDAP_GROUP_LAUNCHER work the same way
-DAGSTER_AUTH_LDAP_NESTED_GROUPS=true   # members of nested groups count too (Active Directory)
-DAGSTER_AUTH_LDAP_REQUIRE_GROUP=true   # users in none of the groups are refused instead of becoming VIEWER
-```
-
-You only need to set the roles you use. The example above gives `dagster-admins` full access and `dagster-users` read-only access.
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DAGSTER_AUTH_LDAP_GROUP_ADMIN` / `_EDITOR` / `_LAUNCHER` / `_VIEWER` | – | Group DN(s) that grant the role. Several DNs are separated by `;` (DNs contain commas). Wins over `GROUP_PATTERN` for that role. |
-| `DAGSTER_AUTH_LDAP_NESTED_GROUPS` | `false` | Also match members of nested groups, using the `LDAP_MATCHING_RULE_IN_CHAIN` filter (`1.2.840.113556.1.4.1941`). **Active Directory only.** One search per mapped group per login. The bind account must be able to read the mapped groups. |
-| `DAGSTER_AUTH_LDAP_REQUIRE_GROUP` | `false` | When `true` a user in none of the mapped groups cannot log in (default: they get `VIEWER`). Needs at least one group or pattern. A role from `ROLE_ATTRIBUTE` also counts as a match. |
-| `DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE` | – | Attribute to use as the username instead of what was typed on the login form, e.g. `sAMAccountName`. Keeps sessions, audit logs and run tags consistent however the user typed their name. |
-
-Group DNs are compared case-insensitively and ignoring whitespace around `,` and `=`. The highest matching role wins (`ADMIN` > `EDITOR` > `LAUNCHER` > `VIEWER`). A mapped group that does not exist in the directory is logged and skipped, so a typo in a DN never grants a role. The user is refused only when `REQUIRE_GROUP=true` and no other group or role-attribute match exists; otherwise they get the default `VIEWER` role.
-
-### TLS options
+## 🔒 LDAP TLS options
 
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DAGSTER_AUTH_LDAP_USE_TLS` | `false` | Use LDAPS. |
 | `DAGSTER_AUTH_LDAP_CA_CERT` | – | CA bundle used to verify the server certificate. Without it the certificate is **not** verified (a warning is logged). |
-| `DAGSTER_AUTH_LDAP_TLS_VALID_NAMES` | – | Comma-separated hostnames to accept in the server certificate *in addition to* the host in `LDAP_SERVER`. Use this when connecting through a TCP proxy or a Kubernetes service name that the directory's certificate does not contain. Only applies when `CA_CERT` is set. |
-| `DAGSTER_AUTH_LDAP_NO_TLS_V1_3` | `false` | Set to `true` to disable TLS 1.3 (TLS 1.2 is used). Some LDAP front ends and domain-controller security agents drop the large TLS 1.3 ClientHello that recent OpenSSL versions send, which shows up as `SSL: UNEXPECTED_EOF_WHILE_READING`. |
+| `DAGSTER_AUTH_LDAP_TLS_VALID_NAMES` | – | Comma-separated *exact* certificate identities (hostnames) to accept in the server certificate, in addition to the host in `LDAP_SERVER`. Use this when connecting through a TCP proxy or a Kubernetes service name that the directory's certificate does not contain. These are expected hostnames, not a way to disable hostname verification — `*` is rejected, since ldap3 treats it as a wildcard that bypasses verification entirely. Only applies when `CA_CERT` is set. |
+| `DAGSTER_AUTH_LDAP_NO_TLS_V1_3` | `false` | Opt-in compatibility workaround for confirmed TLS 1.3 handshake failures: set to `true` to disable TLS 1.3 specifically. Only enable it if you've confirmed the handshake fails with TLS 1.3 and succeeds once it's disabled — `SSL: UNEXPECTED_EOF_WHILE_READING` is one possible symptom but is not specific to TLS 1.3. The remaining allowed protocol policy still comes from the underlying SSL context/runtime, not from this flag. |
+
+---
 
 ## 🏷️ Run attribution
 
@@ -262,7 +235,11 @@ Arguments given inline in the query, through `variables`, or mixed, are all hand
 **Limitations.** This is attribution for the launches AuthKit covers, not a complete or
 immutable audit trail — treat it as a convenience for "who launched this", not as evidence
 that would hold up under tampering.
-- Runs started by schedules and sensors have no user, so they are not tagged.
+- This only covers runs launched through AuthKit's middleware, i.e. `POST /graphql` requests
+  it authenticates and rewrites. Runs created directly via the Dagster Python API
+  (e.g. `instance.submit_run`, `job.execute_in_process`), by `dagster-daemon` schedules and
+  sensors, or through any other path that reaches Dagster without going through that
+  middleware have no AuthKit session to attribute, so they are not tagged.
 - Re-executing a backfill (`reexecutePartitionBackfill`) keeps the tags of the original backfill.
 - On re-execution the new user replaces the parent run's `authkit/user` tag because Dagster applies `extraTags` last. This was verified on Dagster 1.13; it relies on that ordering.
 - The tag is a mutable run attribute: anyone with run-edit access in Dagster can change or remove it after the fact, so don't rely on it where tamper-evidence matters.

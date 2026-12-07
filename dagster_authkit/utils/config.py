@@ -53,18 +53,16 @@ class AuthConfig:
             ``DAGSTER_AUTH_LDAP_CA_CERT``, ``DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE``,
             ``DAGSTER_AUTH_LDAP_GROUP_PATTERN``,
             ``DAGSTER_AUTH_LDAP_TIMEOUT``          Default: ``10`` (seconds)
-            ``DAGSTER_AUTH_LDAP_GROUP_ADMIN`` / ``_EDITOR`` / ``_LAUNCHER`` / ``_VIEWER``
-                                                   Explicit group DN(s) per role, separated by
-                                                   ``;``. Take precedence over ``GROUP_PATTERN``.
-            ``DAGSTER_AUTH_LDAP_NESTED_GROUPS``    Default: ``false``. Resolve nested group
-                                                   membership (Active Directory).
-            ``DAGSTER_AUTH_LDAP_REQUIRE_GROUP``    Default: ``false``. Refuse login when the user
-                                                   is in none of the mapped groups.
-            ``DAGSTER_AUTH_LDAP_TLS_VALID_NAMES``  Optional. Extra hostnames accepted in the server
-                                                   certificate (comma separated).
-            ``DAGSTER_AUTH_LDAP_NO_TLS_V1_3``      Default: ``false``. Disable TLS 1.3.
-            ``DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE`` Optional. Attribute used as the canonical
-                                                   username (e.g. ``sAMAccountName``).
+            ``DAGSTER_AUTH_LDAP_TLS_VALID_NAMES``  Optional. Extra certificate identities (exact
+                                                   hostnames, comma separated) accepted for the
+                                                   server certificate. These are expected
+                                                   hostnames, not a way to disable hostname
+                                                   verification: ``*`` is rejected.
+            ``DAGSTER_AUTH_LDAP_NO_TLS_V1_3``      Default: ``false``. Opt-in compatibility
+                                                   workaround for confirmed TLS 1.3 handshake
+                                                   failures: disables TLS 1.3 specifically. The
+                                                   remaining allowed protocol policy still comes
+                                                   from the underlying SSL context / runtime.
 
         **Proxy auth (when backend=proxy):**
             ``DAGSTER_AUTH_PROXY_USER_HEADER``     Default: ``Remote-User``
@@ -165,17 +163,6 @@ class AuthConfig:
         )
         self.DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE = os.getenv("DAGSTER_AUTH_LDAP_ROLE_ATTRIBUTE")
         self.DAGSTER_AUTH_LDAP_GROUP_PATTERN = os.getenv("DAGSTER_AUTH_LDAP_GROUP_PATTERN")
-        self.DAGSTER_AUTH_LDAP_GROUP_ADMIN = os.getenv("DAGSTER_AUTH_LDAP_GROUP_ADMIN")
-        self.DAGSTER_AUTH_LDAP_GROUP_EDITOR = os.getenv("DAGSTER_AUTH_LDAP_GROUP_EDITOR")
-        self.DAGSTER_AUTH_LDAP_GROUP_LAUNCHER = os.getenv("DAGSTER_AUTH_LDAP_GROUP_LAUNCHER")
-        self.DAGSTER_AUTH_LDAP_GROUP_VIEWER = os.getenv("DAGSTER_AUTH_LDAP_GROUP_VIEWER")
-        self.DAGSTER_AUTH_LDAP_NESTED_GROUPS = (
-            os.getenv("DAGSTER_AUTH_LDAP_NESTED_GROUPS", "false").lower() == "true"
-        )
-        self.DAGSTER_AUTH_LDAP_REQUIRE_GROUP = (
-            os.getenv("DAGSTER_AUTH_LDAP_REQUIRE_GROUP", "false").lower() == "true"
-        )
-        self.DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE = os.getenv("DAGSTER_AUTH_LDAP_USERNAME_ATTRIBUTE")
 
         # Run attribution (tags runs and backfills with the launching user). Opt-in: off by
         # default, and the tag key defaults outside the `dagster/` namespace reserved for
